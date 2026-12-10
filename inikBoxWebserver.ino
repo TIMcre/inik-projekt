@@ -120,10 +120,22 @@ void sendeSeite() {
   // AUFGABE (Stelle 3 von 3): je eine Zeile fuer Luftfeuchte und Luftdruck ergaenzen
   seite += "<p>Luftfeuchte: " + String(feuchte, 0) + " %</p>";
   seite += "<p>Luftdruck: " + String(druck, 0) + " hPa</p>";
+  seite += "<p><a href='/weiter'>weiter</a> | <a href='/start'>zur ersten Seite</a></p>";
   if (feuchte < 30 || feuchte > 60) seite += "<p style='color:red'>Warnung: Luftfeuchte ausserhalb 30-60 %</p>";
   seite += "</body></html>";
   server.send(200, "text/html", seite);
 }
+
+void schalteWeiter() {
+  menuIndex = (menuIndex + 1) % 3;
+  sendeSeite();
+}
+
+void schalteStart() {
+  menuIndex = 0;
+  sendeSeite();
+}
+
 
 void zeigeWert(int i) {
   display.clearBuffer();
@@ -185,6 +197,8 @@ void setup() {
 
   // ---------- Webserver starten ----------
   server.on("/", sendeSeite);   // Adresse "/" -> Funktion sendeSeite
+  server.on("/weiter", schalteWeiter);
+  server.on("/start", schalteStart);
   server.begin();
 
   messen();
