@@ -50,9 +50,14 @@ Adafruit_AHTX0  aht;
 Adafruit_BMP280 bmp;
 WebServer server(80);        // 80 ist der uebliche Port fuer Webseiten
 
+const int TASTER_SCHWARZ = 5;   // weiter
+const int TASTER_ROT     = 4;   // zurueck zur ersten Seite
+int menuIndex    = 0;
+int letzterIndex = -1;
+
 float temperatur = 0;        // Grad Celsius
-float feuchte    = 0;        // Prozent relative Luftfeuchte - noch nicht gemessen
-float druck      = 0;        // Hektopascal                  - noch nicht gemessen
+float feuchte    = 0;        // Prozent relative Luftfeuchte 
+float druck      = 0;        // Hektopascal                  
 
 unsigned long letzteMessung = 0;
 const unsigned long MESS_ABSTAND = 2000;   // alle 2 Sekunden messen
@@ -115,13 +120,34 @@ void sendeSeite() {
   // AUFGABE (Stelle 3 von 3): je eine Zeile fuer Luftfeuchte und Luftdruck ergaenzen
   seite += "<p>Luftfeuchte: " + String(feuchte, 0) + " %</p>";
   seite += "<p>Luftdruck: " + String(druck, 0) + " hPa</p>";
+  if (feuchte < 30 || feuchte > 60) seite += "<p style='color:red'>Warnung: Luftfeuchte ausserhalb 30-60 %</p>";
   seite += "</body></html>";
   server.send(200, "text/html", seite);
 }
 
+void zeigeWert(int i) {
+  display.clearBuffer();
+  display.setFont(u8g2_font_6x10_tf);
+  display.setCursor(0, 20);
+  if (i == 0) {
+    display.print(temperatur, 1);
+    display.print(" C");
+  } else if (i == 1) {
+    display.print(feuchte, 0);
+    display.print(" %");
+  } else {
+    display.print(druck, 0);
+    display.print(" hPa");
+  }
+  display.sendBuffer();
+}
+
+
 void setup() {
   Serial.begin(115200);
   Wire.begin(8, 10);
+  pinMode(TASTER_SCHWARZ, INPUT_PULLUP);
+  pinMode(TASTER_ROT, INPUT_PULLUP);
 
   display.begin();
   display.clearBuffer();
@@ -162,15 +188,28 @@ void setup() {
   server.begin();
 
   messen();
-  zeigeAufDisplay();
+  zeigeWert(menuIndex);
 }
 
 void loop() {
   server.handleClient();        // Hat ein Browser angefragt? Dann antworten.
 
+  if (digitalRead(TASTER_SCHWARZ) == LOW) {
+    menuIndex = (menuIndex + 1) % 3;
+    delay(200);
+  }
+  if (digitalRead(TASTER_ROT) == LOW) {
+    menuIndex = 0;
+    delay(200);
+  }
+  if (menuIndex != letzterIndex) {
+    zeigeWert(menuIndex);
+    letzterIndex = menuIndex;
+  }
+
   if (millis() - letzteMessung >= MESS_ABSTAND) {
     letzteMessung = millis();
     messen();
-    zeigeAufDisplay();
+    zeigeWert(menuIndex);
   }
 }
