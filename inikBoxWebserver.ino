@@ -125,9 +125,37 @@ void sendeSeite() {
   seite += "<p>Nachricht: " + nachricht + "</p>";
   if (feuchte < 30 || feuchte > 60) seite += "<p style='color:red'>Warnung: Luftfeuchte ausserhalb 30-60 %</p>";
   seite += "</body></html>";
+  seite += "<p><a href='/ueber'>Über diese Box</a></p>";
   server.send(200, "text/html", seite);
 }
-
+void sendeUeber() {
+  String seite = "<!DOCTYPE html><html><head>";
+  seite += "<meta charset='utf-8'>";
+  seite += "<meta name='viewport' content='width=device-width'>";
+  seite += "<title>Über diese Box</title></head><body>";
+  seite += R"(<h1>Über diese Box</h1>
+  <h2>Steckbrief</h2>
+  <p>Klaviere verstimmen sich und das Holz kann reißen, wenn die Luft zu trocken oder zu feucht ist oder die Temperatur stark schwankt (gut: ca. 40-60 % Luftfeuchte, 18-22 °C), was in selten genutzten Räumen nicht auffällt.
+  Davon profitieren Besitzende und Spielende des Klaviers, die Familie und Klavierstimmende (seltener Nachstimmen).
+  Die erweiterte IniK-Box misst Temperatur und Luftfeuchte und steuert Lüften, Heizen, Be- und Entfeuchten automatisch.
+  Anders als die Wetterstation aus dem Kaufhaus, die nur Werte anzeigt und sich nicht verändern lässt, ist die Box selbst programmierbar, greift ein und belegt per Langzeitgraph, dass die Werte im Zielbereich bleiben.</p>
+  <h2>Ziele</h2>
+  <ul>
+  <li>Temperatur messen (vorhanden)</li>
+  <li>Luftfeuchte messen (vorhanden)</li>
+  <li>Daten anzeigen (vorhanden)</li>
+  <li>Raum kühlen (zusätzlich: Lüfter oder Kühlgerät + Relais)</li>
+  <li>Langzeitgraph (vorhanden)</li>
+  <li>Warnung bei Grenzwert (vorhanden)</li>
+  <li>Lüften (zusätzlich: Lüfter + Relais)</li>
+  <li>Heizen (zusätzlich: Heizung + Relais)</li>
+  <li>Befeuchten (zusätzlich: Luftbefeuchter + Relais)</li>
+  <li>Entfeuchten (zusätzlich: Entfeuchter + Relais)</li>
+  </ul>
+  <p><a href='/'>Zurück zu den Messwerten</a></p>)";
+  seite += "</body></html>";
+  server.send(200, "text/html", seite);
+}
 void schalteWeiter() {
   menuIndex = (menuIndex + 1) % 4;
   server.sendHeader("Location", "/");
@@ -207,32 +235,14 @@ void setup() {
   if (!aht.begin())     Serial.println("AHT20 meldet sich nicht (0x38)");
   if (!bmp.begin(0x77)) Serial.println("BMP280 meldet sich nicht (0x77)");
 
-  // ---------- ins WLAN ----------
-  WiFi.mode(WIFI_STA);
-  WiFi.begin(WLAN_NAME, WLAN_PASSWORT);
-  // Verbindet sich deine Box nicht, entferne die beiden // vor der
-  // naechsten Zeile. Sie senkt die Sendeleistung; bei manchen C3-Mini-
-  // Platinen klappt die Verbindung erst dann.
-  // WiFi.setTxPower(WIFI_POWER_8_5dBm);
-
-  Serial.print("Verbinde mit ");
-  Serial.println(WLAN_NAME);
-  unsigned long start = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - start < 20000) {
-    delay(500);
-    Serial.print(".");
-  }
-  Serial.println();
-
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.print("Adresse: http://");
-    Serial.println(WiFi.localIP());
-  } else {
-    Serial.println("Keine Verbindung - WLAN-Name und Passwort in zugangsdaten.h pruefen");
-  }
+  // ---------- WLAN ----------
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP("IniK-Box-Timon", "KINDERGARTEN-TEILNEHMER-SCHNEE-GURKEN");
+  nachricht = WiFi.softAPIP().toString();
 
   // ---------- Webserver starten ----------
   server.on("/", sendeSeite);   // Adresse "/" -> Funktion sendeSeite
+  server.on("/ueber", sendeUeber);
   server.on("/weiter", schalteWeiter);
   server.on("/start", schalteStart);
   server.on("/nachricht", HTTP_POST, nimmNachricht);
