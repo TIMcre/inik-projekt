@@ -58,6 +58,7 @@ int letzterIndex = -1;
 float temperatur = 0;        // Grad Celsius
 float feuchte    = 0;        // Prozent relative Luftfeuchte 
 float druck      = 0;        // Hektopascal                  
+String nachricht = "";
 
 unsigned long letzteMessung = 0;
 const unsigned long MESS_ABSTAND = 2000;   // alle 2 Sekunden messen
@@ -113,7 +114,6 @@ void sendeSeite() {
   String seite = "<!DOCTYPE html><html><head>";
   seite += "<meta charset='utf-8'>";
   seite += "<meta name='viewport' content='width=device-width'>";
-  seite += "<meta http-equiv='refresh' content='10'>";   // alle 10 s neu laden
   seite += "<title>IniK-Box</title></head><body>";
   seite += "<h1>Meine IniK-Box</h1>";
   seite += "<p>Temperatur: " + String(temperatur, 1) + " &deg;C</p>";
@@ -121,21 +121,32 @@ void sendeSeite() {
   seite += "<p>Luftfeuchte: " + String(feuchte, 0) + " %</p>";
   seite += "<p>Luftdruck: " + String(druck, 0) + " hPa</p>";
   seite += "<p><a href='/weiter'>weiter</a> | <a href='/start'>zur ersten Seite</a></p>";
+  seite += "<form action='/nachricht' method='post'><input name='text' maxlength='40'><button>Senden</button></form>";
+  seite += "<p>Nachricht: " + nachricht + "</p>";
   if (feuchte < 30 || feuchte > 60) seite += "<p style='color:red'>Warnung: Luftfeuchte ausserhalb 30-60 %</p>";
   seite += "</body></html>";
   server.send(200, "text/html", seite);
 }
 
 void schalteWeiter() {
-  menuIndex = (menuIndex + 1) % 3;
-  sendeSeite();
+  menuIndex = (menuIndex + 1) % 4;
+  server.sendHeader("Location", "/");
+  server.send(303);
 }
 
 void schalteStart() {
   menuIndex = 0;
-  sendeSeite();
+  server.sendHeader("Location", "/");
+  server.send(303);
 }
 
+void nimmNachricht() {
+  nachricht = server.arg("text");
+  menuIndex = 3;               
+  letzterIndex = -1;           
+  server.sendHeader("Location", "/");
+  server.send(303);
+}
 
 void zeigeWert(int i) {
   display.clearBuffer();
@@ -147,13 +158,37 @@ void zeigeWert(int i) {
   } else if (i == 1) {
     display.print(feuchte, 0);
     display.print(" %");
-  } else {
+  } else if (i == 2) {
     display.print(druck, 0);
     display.print(" hPa");
+  } else if (i == 3) {
+    zeigeNachricht();
   }
   display.sendBuffer();
 }
 
+void zeigeNachricht() {
+  display.clearBuffer();
+  display.setFont(u8g2_font_6x10_tf);
+
+  String rest = nachricht;
+
+  while (rest.length() < 40) {
+    rest += ' ';
+  }
+
+  for (int y = 10; y <= 40; y += 10) {
+    int n = 1;
+    while (n <= (int)rest.length() && display.getUTF8Width(rest.substring(0, n).c_str()) <= 64) {
+      n++;
+    }
+    n--;
+
+    display.setCursor(0, y);
+    display.print(rest.substring(0, n));
+    rest = rest.substring(n);
+  }
+}
 
 void setup() {
   Serial.begin(115200);
@@ -162,6 +197,7 @@ void setup() {
   pinMode(TASTER_ROT, INPUT_PULLUP);
 
   display.begin();
+  display.enableUTF8Print();   // Umlaute
   display.clearBuffer();
   display.setFont(u8g2_font_6x10_tf);
   display.setCursor(0, 20);
@@ -199,6 +235,7 @@ void setup() {
   server.on("/", sendeSeite);   // Adresse "/" -> Funktion sendeSeite
   server.on("/weiter", schalteWeiter);
   server.on("/start", schalteStart);
+  server.on("/nachricht", HTTP_POST, nimmNachricht);
   server.begin();
 
   messen();
@@ -209,7 +246,7 @@ void loop() {
   server.handleClient();        // Hat ein Browser angefragt? Dann antworten.
 
   if (digitalRead(TASTER_SCHWARZ) == LOW) {
-    menuIndex = (menuIndex + 1) % 3;
+    menuIndex = (menuIndex + 1) % 4;
     delay(200);
   }
   if (digitalRead(TASTER_ROT) == LOW) {
